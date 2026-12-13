@@ -31,6 +31,7 @@ app.get('/download/android', downloadAndroid);
 if (usage) {
   // Keep the tiny anonymous ping payload separate from reminder API bodies.
   app.post('/api/usage', express.text({type:() => true, limit:'256b'}), route(usage.ping));
+  app.post('/api/usage/android', express.text({type:() => true, limit:'256b'}), route(usage.pingAndroid));
   app.get('/api/owner/usage', route(usage.stats));
   app.get(['/owner/usage','/owner/usage-script.js'], (req,res) => {
     const file = req.path.endsWith('.js') ? './usage-dashboard.js' : './usage-dashboard.html';

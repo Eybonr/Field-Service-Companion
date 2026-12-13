@@ -72,3 +72,20 @@ test('bounds daily distinct writes without blocking opt-out', async t => {
   assert.equal((await usage.ping(submit(id3))).status,204);
   assert.equal((await ask(usage).json()).active7Days,1);
 });
+
+test('preserves existing web rows and allows Android rows with same raw code', async t => {
+  const temp = mkdtempSync(join(tmpdir(),'usage-legacy-'));
+  const path = join(temp,'usage.sqlite');
+  const old = new DatabaseSync(path);
+  old.exec("CREATE TABLE active_installs (id TEXT PRIMARY KEY, last_day INTEGER NOT NULL) WITHOUT ROWID");
+  old.prepare('INSERT INTO active_installs VALUES(?,?)').run('legacy',100);
+  old.close();
+  const usage = createUsage({ path, origin, adminToken, idKey, clock:() => 100*day });
+  t.after(() => { usage.close(); rmSync(temp,{force:true,recursive:true}); });
+  let stats = await ask(usage).json();
+  assert.deepEqual([stats.active7Days, stats.webActive7Days, stats.androidActive7Days],[1,1,0]);
+  assert.equal((await usage.ping(submit(id1))).status,204);
+  assert.equal((await usage.pingAndroid(submit(id1))).status,204);
+  stats = await ask(usage).json();
+  assert.deepEqual([stats.active7Days, stats.webActive7Days, stats.androidActive7Days],[3,2,1]);
+});

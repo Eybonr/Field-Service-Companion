@@ -73,3 +73,20 @@ test('default-off preserves Android link and never enables analytics routes', as
   assert.equal((await fetchFrom('/api/usage',{method:'POST'})).status,404);
   assert.equal((await fetchFrom('/download/android',{redirect:'manual'})).status,302);
 });
+
+test('Android heartbeat has an independent count, deduplication, and opt-out', async t => {
+  const {fetchFrom,origin} = await boot(t,true);
+  const headers = {Origin:origin,'Content-Type':'application/json'};
+  const id = 'c'.repeat(32);
+  const ping = (path,body) => fetchFrom(path,{method:'POST',headers,body:JSON.stringify({id,...body})});
+  assert.equal((await ping('/api/usage',{action:'active'})).status,204);
+  assert.equal((await ping('/api/usage/android',{action:'active',platform:'web'})).status,400);
+  assert.equal((await ping('/api/usage/android',{action:'active'})).status,204);
+  assert.equal((await ping('/api/usage/android',{action:'active'})).status,204);
+  const report = async () => (await fetchFrom('/api/owner/usage',{headers:{Authorization:'Bearer '+admin}})).json();
+  let data=await report();
+  assert.deepEqual([data.webActive7Days,data.androidActive7Days,data.active7Days],[1,1,2]);
+  assert.equal((await ping('/api/usage/android',{action:'forget'})).status,204);
+  data=await report();
+  assert.deepEqual([data.webActive30Days,data.androidActive30Days,data.active30Days],[1,0,1]);
+});

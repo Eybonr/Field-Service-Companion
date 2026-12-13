@@ -2,12 +2,16 @@
   const form = document.getElementById('access');
   const input = document.getElementById('token');
   const status = document.getElementById('status');
-  const week = document.getElementById('week');
-  const month = document.getElementById('month');
+  const groups = {
+    androidWeek:'androidActive7Days', androidMonth:'androidActive30Days',
+    webWeek:'webActive7Days', webMonth:'webActive30Days'
+  };
+  const counters = Object.entries(groups).map(([id,key]) => [document.getElementById(id),key]);
   const downloads = document.getElementById('downloads');
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    week.textContent = month.textContent = downloads.textContent = '—';
+    for (const [el] of counters) el.textContent = '—';
+    downloads.textContent = '—';
     const token = input.value.trim();
     input.value = '';
     form.querySelector('button').disabled = true;
@@ -20,8 +24,7 @@
       if (r.status === 401) throw new Error('That owner access token wasn’t accepted.');
       if (!r.ok) throw new Error('The usage service isn’t available.');
       const counts = await r.json();
-      week.textContent = counts.active7Days.toLocaleString();
-      month.textContent = counts.active30Days.toLocaleString();
+      for (const [el,key] of counters) el.textContent = counts[key].toLocaleString();
       downloads.textContent = counts.androidDownloadStarts.toLocaleString();
       status.textContent = 'Updated. Date ranges use UTC.';
     } catch (error) { status.textContent = error instanceof TypeError ? 'Could not reach the usage service.' : error.message; }
