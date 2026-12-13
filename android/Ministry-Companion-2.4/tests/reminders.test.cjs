@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const now=Date.parse('2026-12-07T12:00:00Z');
+class FakeDate extends Date { static now(){return now;} }
+const node=()=>({children:[],replaceChildren(){this.children=[];},append(...c){this.children.push(...c);},closest(){return null;},insertAdjacentElement(_,b){this.children.push(b);}});
+const list=node(),button=node(),status=node(),listeners={};
+let payload,asked=0,tested=0,allowed=false,exact=false;
+const state={students:[{id:1,name:'Future',studyReminder:'2026-12-07T15:00:00Z'},{id:9,name:'Past',studyReminder:'2026-12-07T11:00:00Z'},{id:8,name:'No time'}],returnVisits:[{id:2,name:'Visit',nextVisit:'2026-12-07',visitTime:'14:00'}]};
+const window={MinistryNative:{saveEvents(json){payload=JSON.parse(json);return true;},alertsEnabled(){return allowed;},exactEnabled(){return exact;},askAlerts(){asked++;},askExact(){},test(){tested++;return true;}},addEventListener(e,f){listeners[e]=f;}};
+const ctx={window,document:{getElementById(id){return {alertList:list,toggleAlerts:button,alertStatus:status}[id];},createElement:node},location:{hash:''},state,Date:FakeDate,openStudentModal(){},openVisitModal(){}};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../assets/reminders.js'),'utf8'),ctx);
+assert.equal(payload.length,2);assert.deepEqual(payload.map(e=>e.id),['2','1']);
+assert.equal(payload[0].at,Date.parse('2026-12-07T14:00:00Z'));
+assert.equal(Object.hasOwn(payload[0],'name'),false);
+assert.match(list.children[0].children[1].textContent,/Reminder/);assert.match(status.textContent,/Allow Android/);
+button.onclick();assert.equal(asked,1);
+allowed=true;window.refreshNativeReminders();assert.match(status.textContent,/may delay/);
+exact=true;window.refreshNativeReminders();assert.match(status.textContent,/work offline/);
+button.children[0].onclick(); assert.equal(tested,1);
+state.returnVisits=[]; state.students[0].studyReminder='2026-12-07T17:00:00Z';listeners['records-saved']();
+assert.deepEqual(payload,[{id:'1',kind:'study',at:Date.parse('2026-12-07T17:00:00Z')}]);
+console.log('Passed: future studies and visits, no names sent to alarm layer, notification and exact-alarm states, test alert, edits and deletions.');
