@@ -1,12 +1,13 @@
 /* Service worker: caches the app shell so Ministry Companion works offline.
    Bump CACHE_VERSION whenever vendored assets change. index.html is always
    fetched from the network first when online, so app updates arrive automatically. */
-const CACHE_VERSION = 'v10-hour-before-reminders';
+const CACHE_VERSION = 'v11-optional-usage';
 const CACHE_NAME = `ministry-companion-${CACHE_VERSION}`;
 const APP_SHELL = [
   '/',
   '/manifest.webmanifest',
   '/reminders.js',
+  '/usage.js',
   '/research-topics.js',
   '/research.js',
   '/offline-index.js',
@@ -43,7 +44,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/")) return;
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/owner/") || url.pathname.startsWith("/download/")) return;
 
   // Page navigations: network first (fresh app when online), cached shell when offline.
   if (request.mode === 'navigate') {
